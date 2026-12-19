@@ -3,6 +3,7 @@ package handler
 import (
 	"net/http"
 
+	customError "github.com/Rushabh1105/Go-Wallet/monolith/internal/errors"
 	"github.com/Rushabh1105/Go-Wallet/monolith/internal/user/model"
 	"github.com/Rushabh1105/Go-Wallet/monolith/internal/user/service"
 	"github.com/gin-gonic/gin"
@@ -20,13 +21,21 @@ func (handler *UserHandler) Register(c *gin.Context) {
 	var req model.CreateUserRequest
 
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		// Register the error input to gin.context
+		c.Error(customError.NewAppError(
+			http.StatusBadRequest,
+			"INVALID_USER_REQUEST",
+			err.Error(),
+		))
+		return
 	}
 
 	user, err := handler.svc.Register(c.Request.Context(), req)
 
 	if err != nil {
-		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+		// Register the error to middleware
+		c.Error(err)
+		return
 	}
 
 	c.JSON(http.StatusCreated, user)
@@ -38,7 +47,8 @@ func (handler *UserHandler) GetProfile(c *gin.Context) {
 	user, err := handler.svc.GetProfile(c.Request.Context(), id)
 
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		c.Error(err)
+		return
 	}
 
 	c.JSON(http.StatusOK, user)
@@ -49,15 +59,20 @@ func (handler *UserHandler) UpdateProfile(c *gin.Context) {
 	var req model.UpdateUserRequest
 
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.Error(customError.NewAppError(
+			http.StatusBadRequest,
+			"INVALID_USER_REQUEST",
+			err.Error(),
+		))
+		return
 	}
 
 	user, err := handler.svc.UpdateProfile(c.Request.Context(), id, req)
 
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.Error(err)
+		return
 	}
 
 	c.JSON(http.StatusOK, user)
 }
-
