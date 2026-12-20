@@ -1,9 +1,9 @@
 package config
 
 import (
-	"log"
 	"os"
 
+	"github.com/Rushabh1105/Go-Wallet/monolith/internal/logger"
 	"github.com/joho/godotenv"
 )
 
@@ -15,7 +15,7 @@ func LoadConfig() *Config {
 	// Load file .env if present
 
 	if err := godotenv.Load(); err != nil {
-		log.Println("Warning: .env file not found in environment")
+		logger.Log.Error("Warning: .env file not found in environment")
 	}
 
 	dsn := os.Getenv("DB_USER") + ":" +

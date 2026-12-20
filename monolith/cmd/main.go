@@ -5,6 +5,7 @@ import (
 
 	"github.com/Rushabh1105/Go-Wallet/monolith/internal/config"
 	"github.com/Rushabh1105/Go-Wallet/monolith/internal/database"
+	"github.com/Rushabh1105/Go-Wallet/monolith/internal/logger"
 	userHandler "github.com/Rushabh1105/Go-Wallet/monolith/internal/user/handler"
 	userRepository "github.com/Rushabh1105/Go-Wallet/monolith/internal/user/repository"
 	userService "github.com/Rushabh1105/Go-Wallet/monolith/internal/user/service"
@@ -12,8 +13,8 @@ import (
 )
 
 func main() {
-
-	log.Println("Starting monolith application...")
+	logger.InitLogger()
+	logger.Log.Info("Starting monolith application...")
 
 	// Load the configuration
 	cfg := config.LoadConfig()
@@ -22,7 +23,7 @@ func main() {
 	db, err := database.ConnectWithRetry(cfg.DBDSN)
 
 	if err != nil {
-		log.Fatalf("Critical error: could not connect to database after retries: %v", err)
+		logger.Log.Error("Critical error: could not connect to database after retries: ", "error", err)
 	}
 
 	defer db.Close()
@@ -37,18 +38,16 @@ func main() {
 	// 2. Setup gin router
 	r := gin.Default()
 
-		// Routes
+	// Routes
 	r.POST("/api/v1/users", userHandler.Register)
 	r.GET("/api/v1/users/:id", userHandler.GetProfile)
 	r.PUT("/api/v1/users/:id", userHandler.UpdateProfile)
 
 	// Start server
-	log.Println("Server running on port 8080")
-	log.Println("Application successfully initialize...")
+	logger.Log.Info("Server running on port 8080")
 
 	if err := r.Run(":8080"); err != nil {
-		log.Fatal("Server failed to run: %v", err)
+		logger.Log.Error("Server failed to run: ", "error", err)
 	}
-
 
 }
