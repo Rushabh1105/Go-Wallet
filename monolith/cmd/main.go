@@ -6,6 +6,7 @@ import (
 	"github.com/Rushabh1105/Go-Wallet/monolith/internal/config"
 	"github.com/Rushabh1105/Go-Wallet/monolith/internal/database"
 	"github.com/Rushabh1105/Go-Wallet/monolith/internal/logger"
+	"github.com/Rushabh1105/Go-Wallet/monolith/internal/middleware"
 	userHandler "github.com/Rushabh1105/Go-Wallet/monolith/internal/user/handler"
 	userRepository "github.com/Rushabh1105/Go-Wallet/monolith/internal/user/repository"
 	userService "github.com/Rushabh1105/Go-Wallet/monolith/internal/user/service"
@@ -38,10 +39,24 @@ func main() {
 	// 2. Setup gin router
 	r := gin.Default()
 
-	// Routes
-	r.POST("/api/v1/users", userHandler.Register)
-	r.GET("/api/v1/users/:id", userHandler.GetProfile)
-	r.PUT("/api/v1/users/:id", userHandler.UpdateProfile)
+	// Error middleware
+	r.Use(middleware.ErrorHandler())
+
+	v1 := r.Group("/api/v1")
+	users := v1.Group("/users")
+	{
+		users.POST("/register", userHandler.Register)
+		users.POST("/login", userHandler.Longin)
+		users.POST("", userHandler.Register)
+		users.GET("/:id", userHandler.GetProfile)
+		users.PUT("/:id", userHandler.UpdateProfile)
+	}
+
+	protected := v1.Group("/users")
+	protected.Use(middleware.AuthMiddleware())
+	{
+		protected.GET("/me", userHandler.GetMe)
+	}
 
 	// Start server
 	logger.Log.Info("Server running on port 8080")

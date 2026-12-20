@@ -41,6 +41,21 @@ func (handler *UserHandler) Register(c *gin.Context) {
 	c.JSON(http.StatusCreated, user)
 }
 
+func (handler *UserHandler) GetMe(c *gin.Context) {
+	id := c.GetString("user_id")
+
+	user, err := handler.svc.GetProfile(c.Request.Context(), id)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"data":    user,
+	})
+}
+
 func (handler *UserHandler) GetProfile(c *gin.Context) {
 	id := c.Param("id")
 
@@ -75,4 +90,26 @@ func (handler *UserHandler) UpdateProfile(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, user)
+}
+
+func (handler *UserHandler) Longin(c *gin.Context) {
+	var req model.LoginRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.Error(customError.NewAppError(
+			http.StatusBadRequest,
+			"INVALID_INPUT",
+			err.Error(),
+		))
+	}
+
+	resp, err := handler.svc.Login(c.Request.Context(), req)
+	if err != nil {
+		c.Error(customError.ErrUnauthorized)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"data": resp,
+	})
 }
