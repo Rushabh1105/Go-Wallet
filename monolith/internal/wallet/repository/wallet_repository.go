@@ -11,6 +11,7 @@ import (
 type WalletRepository interface {
 	CreateTx(ctx context.Context, tx *sql.Tx, wallet *model.Wallet) error
 	GetByUserId(ctx context.Context, userId string) (*model.Wallet, error)
+	UpdateBalanceTx(ctx context.Context, tx *sql.Tx, walletID string, newBalance float64, currentVersion int) error
 }
 
 type mySqlWalletRepository struct {
@@ -57,4 +58,25 @@ func (repo *mySqlWalletRepository) GetByUserId(ctx context.Context, userId strin
 	}
 
 	return &wallet, nil
+}
+
+func (repo *mySqlWalletRepository) UpdateBalanceTx(ctx context.Context, tx *sql.Tx, walletID string, newBalance float64, currentVersion int) error {
+	query := `UPDATE wallets SET balance = ?, version = version + 1 WHERE id = ? AND version = ?`
+
+	result, err := tx.ExecContext(ctx, query, newBalance, walletID, currentVersion)
+	if err != nil {
+		return err
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	// It means version has changed. (Concurrency conflict)
+	if rowsAffected == 0 {
+		return errors.New("Optimistic lock failed")
+	}
+
+	return nil
 }

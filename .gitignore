@@ -1,2 +1,4 @@
 /monolith/.env
 
+/monolith/cmd/cmd.exe
+/monolith/main.exe
