@@ -2,34 +2,43 @@ package service
 
 import (
 	"context"
+	"database/sql"
 	"net/http"
 	"time"
 
 	"github.com/Rushabh1105/Go-Wallet/monolith/internal/auth"
 	customError "github.com/Rushabh1105/Go-Wallet/monolith/internal/errors"
-	"github.com/Rushabh1105/Go-Wallet/monolith/internal/user/model"
-	"github.com/Rushabh1105/Go-Wallet/monolith/internal/user/repository"
+	userModel "github.com/Rushabh1105/Go-Wallet/monolith/internal/user/model"
+	userRepository "github.com/Rushabh1105/Go-Wallet/monolith/internal/user/repository"
+	walletModel "github.com/Rushabh1105/Go-Wallet/monolith/internal/wallet/model"
+	walletRepository "github.com/Rushabh1105/Go-Wallet/monolith/internal/wallet/repository"
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 )
 
 type UserService interface {
-	Register(ctx context.Context, req model.CreateUserRequest) (*model.User, error)
-	UpdateProfile(ctx context.Context, id string, req model.UpdateUserRequest) (*model.User, error)
-	GetProfile(ctx context.Context, id string) (*model.User, error)
-	Login(ctx context.Context, req model.LoginRequest) (*model.LoginResponse, error)
+	Register(ctx context.Context, req userModel.CreateUserRequest) (*userModel.User, error)
+	UpdateProfile(ctx context.Context, id string, req userModel.UpdateUserRequest) (*userModel.User, error)
+	GetProfile(ctx context.Context, id string) (*userModel.User, error)
+	Login(ctx context.Context, req userModel.LoginRequest) (*userModel.LoginResponse, error)
 }
 
 type userService struct {
-	repo repository.UserRepository
+	db         *sql.DB
+	userRepo   userRepository.UserRepository
+	walletRepo walletRepository.WalletRepository
 }
 
-func NewUserService(repo repository.UserRepository) UserService {
-	return &userService{repo: repo}
+func NewUserService(db *sql.DB, userRepo userRepository.UserRepository, walletRepo walletRepository.WalletRepository) UserService {
+	return &userService{
+		db:         db,
+		userRepo:   userRepo,
+		walletRepo: walletRepo,
+	}
 }
 
-func (service *userService) Register(ctx context.Context, req model.CreateUserRequest) (*model.User, error) {
-	existing, _ := service.repo.FindByEmail(ctx, req.Email)
+func (service *userService) Register(ctx context.Context, req userModel.CreateUserRequest) (*userModel.User, error) {
+	existing, _ := service.userRepo.FindByEmail(ctx, req.Email)
 	if existing != nil {
 		// Return custom error
 		return nil, customError.NewAppError(
@@ -45,23 +54,50 @@ func (service *userService) Register(ctx context.Context, req model.CreateUserRe
 		return nil, customError.ErrInternalServer
 	}
 
-	// Create user model
-	user := &model.User{
+	// Create user userModel
+	user := &userModel.User{
 		ID:           uuid.New().String(),
 		FullName:     req.FullName,
 		Email:        req.Email,
 		PasswordHash: string(hashedBytes),
 	}
 
-	if err := service.repo.Create(ctx, user); err != nil {
+	// begin transaction database
+	tx, err := service.db.BeginTx(ctx, nil)
+	if err != nil {
 		return nil, customError.ErrInternalServer
 	}
 
-	return service.repo.FindByID(ctx, user.ID)
+	// we should rollback if anything error or panic in the middle
+	defer tx.Rollback()
+
+	// store user to db with tx connection
+	if err := service.userRepo.CreateTx(ctx, tx, user); err != nil {
+		return nil, customError.ErrInternalServer
+	}
+
+	// create wallet
+	wallet := &walletModel.Wallet{
+		ID:       uuid.New().String(),
+		UserID:   user.ID,
+		Balance:  0.0,
+		Currency: "INR",
+		Status:   "active",
+	}
+
+	if err := service.walletRepo.CreateTx(ctx, tx, wallet); err != nil {
+		return nil, customError.ErrInternalServer
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, customError.ErrInternalServer
+	}
+
+	return service.userRepo.FindByID(ctx, user.ID)
 }
 
-func (service *userService) UpdateProfile(ctx context.Context, id string, req model.UpdateUserRequest) (*model.User, error) {
-	user, err := service.repo.FindByID(ctx, id)
+func (service *userService) UpdateProfile(ctx context.Context, id string, req userModel.UpdateUserRequest) (*userModel.User, error) {
+	user, err := service.userRepo.FindByID(ctx, id)
 	if err != nil {
 		return nil, customError.NewAppError(
 			http.StatusNotFound,
@@ -72,15 +108,15 @@ func (service *userService) UpdateProfile(ctx context.Context, id string, req mo
 
 	user.FullName = req.FullName
 
-	if err := service.repo.Update(ctx, user); err != nil {
+	if err := service.userRepo.Update(ctx, user); err != nil {
 		return nil, customError.ErrInternalServer
 	}
 
-	return service.repo.FindByID(ctx, user.ID)
+	return service.userRepo.FindByID(ctx, user.ID)
 }
 
-func (service *userService) GetProfile(ctx context.Context, id string) (*model.User, error) {
-	user, err := service.repo.FindByID(ctx, id)
+func (service *userService) GetProfile(ctx context.Context, id string) (*userModel.User, error) {
+	user, err := service.userRepo.FindByID(ctx, id)
 
 	if err != nil {
 		return nil, customError.NewAppError(
@@ -93,9 +129,9 @@ func (service *userService) GetProfile(ctx context.Context, id string) (*model.U
 	return user, nil
 }
 
-func (service *userService) Login(ctx context.Context, req model.LoginRequest) (*model.LoginResponse, error) {
+func (service *userService) Login(ctx context.Context, req userModel.LoginRequest) (*userModel.LoginResponse, error) {
 	// Find by email
-	user, err := service.repo.FindByEmail(ctx, req.Email)
+	user, err := service.userRepo.FindByEmail(ctx, req.Email)
 	if err != nil {
 		return nil, customError.NewAppError(
 			http.StatusUnauthorized,
@@ -125,8 +161,8 @@ func (service *userService) Login(ctx context.Context, req model.LoginRequest) (
 		return nil, customError.ErrInternalServer
 	}
 
-	return &model.LoginResponse{
-		AccessToken: accessToken,
+	return &userModel.LoginResponse{
+		AccessToken:  accessToken,
 		RefreshToken: refreshToken,
 	}, nil
 }
