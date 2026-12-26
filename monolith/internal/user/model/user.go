@@ -19,9 +19,5 @@ type CreateUserRequest struct {
 }
 
 type UpdateUserRequest struct {
-	FullName string `json:"full_name,binding:"required"`
+	FullName string `json:"full_name binding:"required"`
 }
-
-
-
-

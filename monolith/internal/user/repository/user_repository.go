@@ -13,6 +13,7 @@ type UserRepository interface {
 	FindByID(ctx context.Context, id string) (*model.User, error)
 	FindByEmail(ctx context.Context, email string) (*model.User, error)
 	Update(ctx context.Context, user *model.User) error
+	CreateTx(ctx context.Context, tx *sql.Tx, user *model.User) error
 	// Delete(ctx context.Context, id string) error
 }
 
@@ -68,4 +69,10 @@ func (repo *mysqlUserRepository) Update(ctx context.Context, user *model.User) e
 	}
 
 	return nil
+}
+
+func (repo *mysqlUserRepository) CreateTx(ctx context.Context, tx *sql.Tx, user *model.User) error {
+	query := `INSERT INTO users (id, full_name, email, password_hash) VALUES (?, ?, ?, ?)`
+	_, err := tx.ExecContext(ctx, query, user.ID, user.FullName, user.Email, user.PasswordHash)
+	return err
 }

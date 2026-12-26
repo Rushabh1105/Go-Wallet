@@ -8,8 +8,11 @@ import (
 	"github.com/Rushabh1105/Go-Wallet/monolith/internal/logger"
 	"github.com/Rushabh1105/Go-Wallet/monolith/internal/middleware"
 	userHandler "github.com/Rushabh1105/Go-Wallet/monolith/internal/user/handler"
+	walletHandler "github.com/Rushabh1105/Go-Wallet/monolith/internal/wallet/handler"
 	userRepository "github.com/Rushabh1105/Go-Wallet/monolith/internal/user/repository"
+	walletRepository "github.com/Rushabh1105/Go-Wallet/monolith/internal/wallet/repository"
 	userService "github.com/Rushabh1105/Go-Wallet/monolith/internal/user/service"
+	walletService "github.com/Rushabh1105/Go-Wallet/monolith/internal/wallet/service"
 	"github.com/gin-gonic/gin"
 )
 
@@ -33,11 +36,15 @@ func main() {
 
 	// 1. initiate layer
 	userRepo := userRepository.NewMySQLUserRepository(db)
-	userService := userService.NewUserService(userRepo)
+	walletRepo := walletRepository.NewMySQLWalletRepository(db)
+	userService := userService.NewUserService(db, userRepo, walletRepo)
+	walletService := walletService.NewWalletService(walletRepo)
 	userHandler := userHandler.NewUserHandler(userService)
+	walletHandler := walletHandler.NewWalletHandler(walletService)
 
 	// 2. Setup gin router
-	r := gin.Default()
+	r := gin.New()
+	r.Use(gin.Recovery())
 
 	// Error middleware
 	r.Use(middleware.ErrorHandler())
@@ -52,10 +59,11 @@ func main() {
 		users.PUT("/:id", userHandler.UpdateProfile)
 	}
 
-	protected := v1.Group("/users")
+	protected := v1.Group("")
 	protected.Use(middleware.AuthMiddleware())
 	{
-		protected.GET("/me", userHandler.GetMe)
+		protected.GET("/users/me", userHandler.GetMe)
+		protected.GET("/wallet/me", walletHandler.GetWalletByUserID)
 	}
 
 	// Start server
