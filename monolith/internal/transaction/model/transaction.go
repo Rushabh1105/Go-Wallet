@@ -5,17 +5,17 @@ import "time"
 type Transaction struct {
 	ID               string    `json:"id"`
 	SenderWalletID   *string   `json:"sender_wallet_id"`
-	ReceiverWalletID *string   `josn:"receiver_wallet_id"`
+	ReceiverWalletID *string   `json:"receiver_wallet_id"`
 	Amount           float64   `json:"amount"`
-	Description      string    `josn:"description"`
+	Description      string    `json:"description"`
 	IdempotencyKey   string    `json:"idempotency_key"`
 	Status           string    `json:"status"`
 	CreatedAt        time.Time `json:"created_at"`
 }
 
 type TranferRequest struct {
-	ReceiverEmail  string  `json:"receiver_email" binding:"required, email"`
-	Amount         float64 `josn:"amount" binding:"required, gt=0"`
+	ReceiverEmail  string  `json:"receiver_email" binding:"required,email"`
+	Amount         float64 `json:"amount" binding:"required,gt=0"`
 	Description    string  `json:"description"`
-	IdempotencyKey string  `json:"idempotency_key" bindin:"required"`
+	IdempotencyKey string  `json:"idempotency_key" binding:"required"`
 }

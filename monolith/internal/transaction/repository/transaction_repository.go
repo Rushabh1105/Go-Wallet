@@ -32,17 +32,18 @@ func (repo *mysqlTransactionRepository) CreateTx(ctx context.Context, tx *sql.Tx
 }
 
 func (repo *mysqlTransactionRepository) GetByIdempotencyKey(ctx context.Context, key string) (*model.Transaction, error) {
-	query := `SELECT id, sender_wallet_id, receiver_wallet_id, amount, description idempotency_key, status, created_at FROM transaction WHERE idempotency_key = ?`
+	query := `SELECT id, sender_wallet_id, receiver_wallet_id, amount, description, idempotency_key, status, created_at FROM transactions WHERE idempotency_key = ?`
 	transaction := &model.Transaction{}
 	var sender sql.NullString
+	var description sql.NullString
 
 	err := repo.db.QueryRowContext(ctx, query, key).Scan(
-		&transaction.ID, 
-		&transaction.SenderWalletID, 
-		&transaction.ReceiverWalletID, 
-		&transaction.Amount, 
-		&transaction.Description, 
-		&transaction.IdempotencyKey, 
+		&transaction.ID,
+		&sender,
+		&transaction.ReceiverWalletID,
+		&transaction.Amount,
+		&description,
+		&transaction.IdempotencyKey,
 		&transaction.Status,
 		&transaction.CreatedAt,
 	)
@@ -53,6 +54,9 @@ func (repo *mysqlTransactionRepository) GetByIdempotencyKey(ctx context.Context,
 
 	if sender.Valid {
 		transaction.SenderWalletID = &sender.String
+	}
+	if description.Valid {
+		transaction.Description = description.String
 	}
 
 	return transaction, nil
