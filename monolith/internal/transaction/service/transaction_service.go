@@ -3,16 +3,17 @@ package service
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"net/http"
 	"uuid"
 
 	customError "github.com/Rushabh1105/Go-Wallet/monolith/internal/errors"
+	ledgerModel "github.com/Rushabh1105/Go-Wallet/monolith/internal/ledger/model"
 	ledgerRepository "github.com/Rushabh1105/Go-Wallet/monolith/internal/ledger/repository"
 	"github.com/Rushabh1105/Go-Wallet/monolith/internal/transaction/model"
 	transactionRepository "github.com/Rushabh1105/Go-Wallet/monolith/internal/transaction/repository"
 	userRepository "github.com/Rushabh1105/Go-Wallet/monolith/internal/user/repository"
 	walletRepository "github.com/Rushabh1105/Go-Wallet/monolith/internal/wallet/repository"
-	ledgerModel "github.com/Rushabh1105/Go-Wallet/monolith/internal/ledger/model"
 )
 
 type TransactionService interface {
@@ -45,9 +46,12 @@ func NewTransactionService(
 
 func (service *transactionService) Transfer(ctx context.Context, senderUserID string, req model.TranferRequest) (*model.Transaction, error) {
 	// check idempotency key(To avoid reprocessing of same request)
-	exists, err := service.txRepo.GetByIdempotencyKey(ctx, req.IdempotencyKey)
-	if exists != nil || err != nil {
-		return nil, err
+	existingTx, err := service.txRepo.GetByIdempotencyKey(ctx, req.IdempotencyKey)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, customError.ErrInternalServer
+	}
+	if existingTx != nil {
+		return existingTx, nil
 	}
 
 	// Look for receiver email
@@ -152,21 +156,21 @@ func (service *transactionService) Transfer(ctx context.Context, senderUserID st
 
 	// create two ledger rows (debit for sender & credit for receiver)
 	debitEntry := &ledgerModel.LedgerEntry{
-		ID: uuid.New().String(),
-		WalletID: senderWallet.ID,
+		ID:            uuid.New().String(),
+		WalletID:      senderWallet.ID,
 		TransactionID: transactionID,
-		EntryType: "debit",
-		Amount: req.Amount,
+		EntryType:     "debit",
+		Amount:        req.Amount,
 	}
-	if err:= service.ledgerRepo.CreateTx(ctx, tx, debitEntry); err != nil {
+	if err := service.ledgerRepo.CreateTx(ctx, tx, debitEntry); err != nil {
 		return nil, customError.ErrInternalServer
 	}
 	creditEntry := &ledgerModel.LedgerEntry{
-		ID: uuid.New().String(),
-		WalletID: receiverWallet.ID,
+		ID:            uuid.New().String(),
+		WalletID:      receiverWallet.ID,
 		TransactionID: transactionID,
-		EntryType: "credit",
-		Amount: req.Amount,
+		EntryType:     "credit",
+		Amount:        req.Amount,
 	}
 	if err := service.ledgerRepo.CreateTx(ctx, tx, creditEntry); err != nil {
 		return nil, customError.ErrInternalServer
@@ -176,7 +180,6 @@ func (service *transactionService) Transfer(ctx context.Context, senderUserID st
 	if err := tx.Commit(); err != nil {
 		return nil, customError.ErrInternalServer
 	}
-	transaction.CreatedAt = senderWallet.CreatedAt
-	
+
 	return transaction, nil
 }

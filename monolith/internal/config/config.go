@@ -22,7 +22,7 @@ func LoadConfig() *Config {
     os.Getenv("DB_PASSWORD") +
     "@tcp(" + os.Getenv("DB_HOST") + ":" +
     os.Getenv("DB_PORT") +
-    ")/" + os.Getenv("DB_NAME")
+    ")/" + os.Getenv("DB_NAME") + "?parseTime=true"
 
 	return &Config{
 		DBDSN: dsn,

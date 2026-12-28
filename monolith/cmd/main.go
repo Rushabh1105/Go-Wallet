@@ -13,6 +13,11 @@ import (
 	walletRepository "github.com/Rushabh1105/Go-Wallet/monolith/internal/wallet/repository"
 	userService "github.com/Rushabh1105/Go-Wallet/monolith/internal/user/service"
 	walletService "github.com/Rushabh1105/Go-Wallet/monolith/internal/wallet/service"
+	ledgerRepository "github.com/Rushabh1105/Go-Wallet/monolith/internal/ledger/repository"
+	// ledgerService "github.com/Rushabh1105/Go-Wallet/monolith/internal/ledger/service"
+	transactionRepository "github.com/Rushabh1105/Go-Wallet/monolith/internal/transaction/repository"
+	transactionService "github.com/Rushabh1105/Go-Wallet/monolith/internal/transaction/service"
+	transactionHandler "github.com/Rushabh1105/Go-Wallet/monolith/internal/transaction/handler"
 	"github.com/gin-gonic/gin"
 )
 
@@ -37,10 +42,15 @@ func main() {
 	// 1. initiate layer
 	userRepo := userRepository.NewMySQLUserRepository(db)
 	walletRepo := walletRepository.NewMySQLWalletRepository(db)
+	ledgerRepo := ledgerRepository.NewMySQLLedgerRepository(db)
+	transactionRepo := transactionRepository.NewMySQLTransactionRepository(db)
 	userService := userService.NewUserService(db, userRepo, walletRepo)
 	walletService := walletService.NewWalletService(walletRepo)
+	// ledgerService := ledgerService.NewLedgerService(ledgerRepo, walletRepo, userRepo)
+	transactionService := transactionService.NewTransactionService(db, transactionRepo, userRepo, walletRepo, ledgerRepo)
 	userHandler := userHandler.NewUserHandler(userService)
 	walletHandler := walletHandler.NewWalletHandler(walletService)
+	transactionHandler := transactionHandler.NewTransactionHandler(transactionService)
 
 	// 2. Setup gin router
 	r := gin.New()
@@ -64,6 +74,7 @@ func main() {
 	{
 		protected.GET("/users/me", userHandler.GetMe)
 		protected.GET("/wallet/me", walletHandler.GetWalletByUserID)
+		protected.POST("/transaction/transfer", transactionHandler.Transfer)
 	}
 
 	// Start server
