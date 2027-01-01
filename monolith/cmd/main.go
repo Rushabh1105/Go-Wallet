@@ -74,7 +74,8 @@ func main() {
 	{
 		protected.GET("/users/me", userHandler.GetMe)
 		protected.GET("/wallet/me", walletHandler.GetWalletByUserID)
-		protected.POST("/transaction/transfer", transactionHandler.Transfer)
+		protected.POST("/transactions/transfer", transactionHandler.Transfer)
+		protected.GET("/transactions/history", transactionHandler.GetHistory)
 	}
 
 	// Start server
