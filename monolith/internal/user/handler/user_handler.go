@@ -2,6 +2,8 @@ package handler
 
 import (
 	"net/http"
+	"os"
+	"path/filepath"
 
 	customError "github.com/Rushabh1105/Go-Wallet/monolith/internal/errors"
 	"github.com/Rushabh1105/Go-Wallet/monolith/internal/user/model"
@@ -111,5 +113,80 @@ func (handler *UserHandler) Longin(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"data": resp,
+	})
+}
+
+func (handler *UserHandler) DeleteMe(c *gin.Context) {
+	id := c.GetString("user_id")
+
+	if err := handler.svc.SoftDelete(c.Request.Context(), id); err != nil {
+		c.Error(err)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "User deleted successfully",
+	})
+}
+
+func (handler *UserHandler) UpdateAvatar(c *gin.Context) {
+	userID := c.GetString("user_id")
+
+	// get the file from request multipart
+	file, err := c.FormFile("avatar")
+	
+	if err != nil {
+		c.Error(customError.NewAppError(
+			http.StatusBadRequest,
+			"INVALID_FILE",
+			"Please upload avatar in supported format",
+		))
+		return
+	}
+
+	// validate file format
+	if file.Size > 2*1024*1024 {
+		c.Error(customError.NewAppError(
+			http.StatusBadRequest,
+			"FILE_SIZE_INVALID",
+			"Updload the file less than 2 MB",
+		))
+		return
+	}
+
+	// validate file content type
+	ext := filepath.Ext(file.Filename)
+	if ext != ".jpg" && ext != ".jpeg" && ext != ".png" {
+		c.Error(customError.NewAppError(http.StatusBadRequest, "INVALID_FILE", "Invalid file format. Please upload a JPG, JPEG, or PNG image."))
+		return
+	}
+
+	// save it to folder in server
+	// TODO: later use minio to save the file in cloud and use that url
+	uploadDir := "./uploads"
+	_ = os.MkdirAll(uploadDir, os.ModePerm)
+
+	// rename the file based on userid
+	fileName := userID + ext
+	dst := filepath.Join(uploadDir, fileName)
+
+	// save the file
+	if err := c.SaveUploadedFile(file, dst); err != nil {
+		c.Error(customError.ErrInternalServer)
+		return
+	}
+
+	// update user's avatar
+	avatarURL := "/uploads/" + fileName
+	if err := handler.svc.UpdateAvatar(c.Request.Context(), userID, avatarURL); err != nil {
+		c.Error(customError.ErrInternalServer)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"success":    true,
+		"message":    "Avatar updated successfully",
+		"avatar_url": avatarURL,
 	})
 }

@@ -15,6 +15,7 @@ type UserRepository interface {
 	Update(ctx context.Context, user *model.User) error
 	CreateTx(ctx context.Context, tx *sql.Tx, user *model.User) error
 	SoftDelete(ctx context.Context, id string) error
+	UpdateAvatar(ctx context.Context, id string, path string) error
 }
 
 type mysqlUserRepository struct {
@@ -78,7 +79,28 @@ func (repo *mysqlUserRepository) CreateTx(ctx context.Context, tx *sql.Tx, user 
 }
 
 func (repo *mysqlUserRepository) SoftDelete(ctx context.Context, id string) error {
-	query := `UPDATE users SET deleted_at = NOW() where id = ?`
-	_, err := repo.db.ExecContext(ctx, query, id)
+	query := `UPDATE users SET deleted_at = NOW() WHERE id = ? AND deleted_at IS NULL`
+	result, err := repo.db.ExecContext(ctx, query, id)
+	if err != nil {
+		return err
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if rowsAffected == 0 {
+		return errors.New("User not found")
+	}
+
+	return nil
+}
+
+
+func (repo *mysqlUserRepository) UpdateAvatar(ctx context.Context, id string, path string) error {
+	query := `UPDATE users SET avatar_url = ? WHERE id = ? AND deleted_at IS NULL`
+	_, err := repo.db.ExecContext(ctx, query, path, id)
+
 	return err
 }

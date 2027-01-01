@@ -21,6 +21,8 @@ type UserService interface {
 	UpdateProfile(ctx context.Context, id string, req userModel.UpdateUserRequest) (*userModel.User, error)
 	GetProfile(ctx context.Context, id string) (*userModel.User, error)
 	Login(ctx context.Context, req userModel.LoginRequest) (*userModel.LoginResponse, error)
+	UpdateAvatar(ctx context.Context, id string, path string) error
+	SoftDelete(ctx context.Context, id string) error
 }
 
 type userService struct {
@@ -165,4 +167,38 @@ func (service *userService) Login(ctx context.Context, req userModel.LoginReques
 		AccessToken:  accessToken,
 		RefreshToken: refreshToken,
 	}, nil
+}
+
+func (service *userService) SoftDelete(ctx context.Context, id string) error {
+	if _, err := service.userRepo.FindByID(ctx, id); err != nil {
+		return customError.NewAppError(
+			http.StatusNotFound,
+			"USER_NOT_FOUND",
+			"User with given id not found",
+		)
+	}
+
+	if err := service.userRepo.SoftDelete(ctx, id); err != nil {
+		return customError.ErrInternalServer
+	}
+
+	return nil
+}
+
+func (service *userService) UpdateAvatar(ctx context.Context, id string, path string) error {
+	user, err := service.userRepo.FindByID(ctx, id)
+
+	if err != nil {
+		return customError.NewAppError(
+			http.StatusNotFound,
+			"USER_NOT_FOUND",
+			"User not found to update avatar",
+		)
+	}
+
+	if err := service.userRepo.UpdateAvatar(ctx, user.ID, path); err != nil {
+		return customError.ErrInternalServer
+	}
+
+	return nil
 }

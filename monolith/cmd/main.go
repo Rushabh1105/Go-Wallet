@@ -73,6 +73,7 @@ func main() {
 	protected.Use(middleware.AuthMiddleware())
 	{
 		protected.GET("/users/me", userHandler.GetMe)
+		protected.DELETE("/users/me", userHandler.DeleteMe)
 		protected.GET("/wallet/me", walletHandler.GetWalletByUserID)
 		protected.POST("/transactions/transfer", transactionHandler.Transfer)
 		protected.GET("/transactions/history", transactionHandler.GetHistory)
