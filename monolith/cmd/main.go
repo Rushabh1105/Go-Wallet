@@ -5,21 +5,39 @@ import (
 
 	"github.com/Rushabh1105/Go-Wallet/monolith/internal/config"
 	"github.com/Rushabh1105/Go-Wallet/monolith/internal/database"
+	ledgerRepository "github.com/Rushabh1105/Go-Wallet/monolith/internal/ledger/repository"
 	"github.com/Rushabh1105/Go-Wallet/monolith/internal/logger"
 	"github.com/Rushabh1105/Go-Wallet/monolith/internal/middleware"
 	userHandler "github.com/Rushabh1105/Go-Wallet/monolith/internal/user/handler"
-	walletHandler "github.com/Rushabh1105/Go-Wallet/monolith/internal/wallet/handler"
 	userRepository "github.com/Rushabh1105/Go-Wallet/monolith/internal/user/repository"
-	walletRepository "github.com/Rushabh1105/Go-Wallet/monolith/internal/wallet/repository"
 	userService "github.com/Rushabh1105/Go-Wallet/monolith/internal/user/service"
+	walletHandler "github.com/Rushabh1105/Go-Wallet/monolith/internal/wallet/handler"
+	walletRepository "github.com/Rushabh1105/Go-Wallet/monolith/internal/wallet/repository"
 	walletService "github.com/Rushabh1105/Go-Wallet/monolith/internal/wallet/service"
-	ledgerRepository "github.com/Rushabh1105/Go-Wallet/monolith/internal/ledger/repository"
+
 	// ledgerService "github.com/Rushabh1105/Go-Wallet/monolith/internal/ledger/service"
+	transactionHandler "github.com/Rushabh1105/Go-Wallet/monolith/internal/transaction/handler"
 	transactionRepository "github.com/Rushabh1105/Go-Wallet/monolith/internal/transaction/repository"
 	transactionService "github.com/Rushabh1105/Go-Wallet/monolith/internal/transaction/service"
-	transactionHandler "github.com/Rushabh1105/Go-Wallet/monolith/internal/transaction/handler"
 	"github.com/gin-gonic/gin"
+	_ "github.com/Rushabh1105/Go-Wallet/monolith/docs"
+swaggerFiles "github.com/swaggo/files"
+ginSwagger "github.com/swaggo/gin-swagger"
 )
+
+// @title			GoWallet Monolith API
+// @version 		1.0
+// @description 	API documentation for GoWallet
+// @termOfService 	http://swagger.io/terms
+
+// @contact.name	API Support
+// @contact.email 	support@gowallet.com
+// @host			localhost:8080
+// @basepath		/api/v1
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+
 
 func main() {
 	logger.InitLogger()
@@ -58,6 +76,9 @@ func main() {
 
 	// Error middleware
 	r.Use(middleware.ErrorHandler())
+
+	// swagger doc
+	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
 	v1 := r.Group("/api/v1")
 	users := v1.Group("/users")

@@ -15,6 +15,16 @@ func NewWalletHandler(srv service.WalletService) *WalletHandler {
 	return &WalletHandler{service: srv}
 }
 
+// GetWalletByUserID godoc
+// @Summary			Get Current User Wallet
+// @Description		Get wallet details for the authenticated user
+// @Tags			Wallets
+// @Produce			json
+// @Security		BearerAuth
+// @Success			200 {object} map[string]interface{}
+// @Failure			401 {object} errors.AppError
+// @Failure			404 {object} errors.AppError
+// @Router			/wallet/me [get]
 func (handler *WalletHandler) GetWalletByUserID(ctx *gin.Context) {
 	userId, _ := ctx.Get("user_id")
 

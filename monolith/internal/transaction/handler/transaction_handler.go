@@ -17,6 +17,20 @@ func NewTransactionHandler(s service.TransactionService) *TransactionHandler {
 	return &TransactionHandler{service: s}
 }
 
+// Transfer		godoc
+// @Summary			Transfer Funds
+// @Description		Transfer funds from the authenticated user's wallet to another user by email
+// @Tags			Transactions
+// @Accept			json
+// @Produce			json
+// @Security		BearerAuth
+// @Param			request body model.TranferRequest true "transfer payload"
+// @Success			200 {object} map[string]interface{}
+// @Failure			400 {object} errors.AppError
+// @Failure			401 {object} errors.AppError
+// @Failure			404 {object} errors.AppError
+// @Failure			409 {object} errors.AppError
+// @Router			/transactions/transfer [post]
 func (handler TransactionHandler) Transfer(ctx *gin.Context) {
 	// Get sender userID from auth middleware
 	senderUserID, exists := ctx.Get("user_id")
@@ -57,6 +71,22 @@ func (handler TransactionHandler) Transfer(ctx *gin.Context) {
 	)
 }
 
+// GetHistory		godoc
+// @Summary			Get Transaction History
+// @Description		Get paginated transaction history for the authenticated user's wallet
+// @Tags			Transactions
+// @Produce			json
+// @Security		BearerAuth
+// @Param			page query int false "Page number" default(1)
+// @Param			limit query int false "Page size (max 100)" default(10)
+// @Param			sort query string false "Sort field (created_at or amount)" default(created_at)
+// @Param			order query string false "Sort order (asc or desc)" default(desc)
+// @Param			status query string false "Filter by transaction status"
+// @Success			200 {object} map[string]interface{}
+// @Failure			400 {object} errors.AppError
+// @Failure			401 {object} errors.AppError
+// @Failure			404 {object} errors.AppError
+// @Router			/transactions/history [get]
 func (handler *TransactionHandler) GetHistory(ctx *gin.Context) {
 	userID, exists := ctx.Get("user_id")
 	if !exists {
